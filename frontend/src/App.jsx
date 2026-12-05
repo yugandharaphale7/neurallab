@@ -21,12 +21,21 @@ const DEFAULT_CONFIG = {
   seed: 7,
 }
 
+const DATASET_COPY = {
+  and: 'Learn a simple logical rule.',
+  or: 'Learn when either input is active.',
+  xor: 'Learn a pattern a straight line cannot solve.',
+  circle: 'Separate points by distance from the centre.',
+  spiral: 'Untangle two winding classes.',
+  linear: 'Fit a line through noisy observations.',
+}
+
 const pretty = (value, digits = 4) => {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return '—'
   return Number(value).toFixed(digits)
 }
 
-const titleCase = (value) => value.charAt(0).toUpperCase() + value.slice(1)
+const titleCase = (value = '') => value.charAt(0).toUpperCase() + value.slice(1)
 
 async function request(path, options = {}) {
   const response = await fetch(`${API}${path}`, {
@@ -43,20 +52,20 @@ async function request(path, options = {}) {
   return body
 }
 
-function Mark() {
+function Logo() {
   return (
-    <div className="brand-mark" aria-label="NeuralLab">
-      <div className="mark-glyph"><span /><span /><span /></div>
-      <div><strong>Neural<span>Lab</span></strong><small>transparent learning systems</small></div>
-    </div>
+    <a className="logo" href="#top" aria-label="NeuralLab home">
+      <span className="logo-mark" aria-hidden="true"><i /><i /><i /></span>
+      <span>Neural<span>Lab</span></span>
+    </a>
   )
 }
 
-function StatusPill({ training }) {
-  return <span className={`status-pill ${training ? 'live' : ''}`}><i />{training ? 'TRAINING' : 'READY'}</span>
+function ThemeToggle({ theme, onToggle }) {
+  return <button className="theme-toggle" type="button" onClick={onToggle} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}><span className="theme-icon">{theme === 'dark' ? '○' : '●'}</span>{theme === 'dark' ? 'Light' : 'Dark'}</button>
 }
 
-function DatasetPreview({ info, onSample, selectedIndex }) {
+function DatasetPreview({ info, selectedIndex, onSample }) {
   if (!info) return null
   const points = info.preview || []
   const isRegression = info.task === 'regression'
@@ -66,124 +75,110 @@ function DatasetPreview({ info, onSample, selectedIndex }) {
   const xMax = Math.max(...xValues, 1)
   const yMin = Math.min(...yValues, 0)
   const yMax = Math.max(...yValues, 1)
-  const px = (value) => 18 + ((value - xMin) / Math.max(0.0001, xMax - xMin)) * 190
-  const py = (value) => 112 - ((value - yMin) / Math.max(0.0001, yMax - yMin)) * 90
+  const px = (value) => 13 + ((value - xMin) / Math.max(0.0001, xMax - xMin)) * 164
+  const py = (value) => 82 - ((value - yMin) / Math.max(0.0001, yMax - yMin)) * 65
   return (
-    <div className="dataset-preview">
-      <div className="preview-header"><span>Sample preview</span><span>{info.samples} rows</span></div>
-      <svg className="preview-plot" viewBox="0 0 226 130" role="img" aria-label={`${info.label} preview`}>
-        <line x1="18" y1="112" x2="208" y2="112" className="plot-axis" />
-        <line x1="18" y1="18" x2="18" y2="112" className="plot-axis" />
-        {points.map((point, index) => (
-          <circle
-            key={`${index}-${point.output}`}
-            cx={px(point.input[0])}
-            cy={py(isRegression ? point.output : (point.input[1] ?? 0))}
-            r={selectedIndex === index ? 5 : 3.6}
-            className={selectedIndex === index ? 'plot-dot selected' : `plot-dot ${point.output > 0.5 ? 'positive' : 'negative'}`}
-            onClick={() => onSample(index)}
-          />
-        ))}
-        <text x="21" y="126" className="plot-label">feature 01</text>
-        <text x="155" y="14" className="plot-label">{isRegression ? 'target' : 'feature 02'}</text>
-      </svg>
-      <div className="preview-stats">
-        <span><small>INPUTS</small>{info.features}</span>
-        <span><small>OUTPUT</small>{info.outputs}</span>
-        <span><small>RANGE</small>{pretty(info.input_range?.[0], 2)} → {pretty(info.input_range?.[1], 2)}</span>
-      </div>
-    </div>
+    <svg className="dataset-mini-plot" viewBox="0 0 190 96" role="img" aria-label={`${info.label} preview`}>
+      <line x1="13" y1="82" x2="177" y2="82" className="plot-axis" />
+      <line x1="13" y1="14" x2="13" y2="82" className="plot-axis" />
+      {points.map((point, index) => <circle key={`${index}-${point.output}`} cx={px(point.input[0])} cy={py(isRegression ? point.output : (point.input[1] ?? 0))} r={selectedIndex === index ? 4 : 2.4} className={point.output > 0.5 ? 'plot-point positive' : 'plot-point'} onClick={(event) => { event.stopPropagation(); onSample(index) }} />)}
+    </svg>
+  )
+}
+
+function DatasetCard({ info, active, disabled, onSelect, onSample, selectedIndex }) {
+  return (
+    <button className={`dataset-card ${active ? 'selected' : ''}`} type="button" disabled={disabled} onClick={() => onSelect(info.name)}>
+      <span className="dataset-card-top"><span className="dataset-name">{info.name === 'linear' ? 'Linear regression' : info.label.replace(' gate', '')}</span><span className="dataset-arrow">↗</span></span>
+      <span className="dataset-copy">{DATASET_COPY[info.name]}</span>
+      <DatasetPreview info={info} selectedIndex={selectedIndex} onSample={onSample} />
+    </button>
   )
 }
 
 function ArchitectureEditor({ config, inputSize, disabled, updateLayer, addLayer, removeLayer }) {
   return (
-    <section className="control-section">
-      <div className="section-heading"><span>02 / Architecture</span><em>{config.hidden_layers.length}/5 hidden</em></div>
-      <div className="layer-stack">
-        <div className="layer-chip fixed"><span className="layer-index">I</span><div><strong>Input layer</strong><small>dataset features</small></div><b>{inputSize ?? '—'} → n</b></div>
-        {config.hidden_layers.map((layer, index) => (
-          <div className="layer-row" key={index}>
-            <span className="layer-index">{String(index + 1).padStart(2, '0')}</span>
-            <div className="layer-controls">
-              <label>Hidden {index + 1}<input type="number" min="1" max="12" value={layer.neurons} disabled={disabled} onChange={(event) => updateLayer(index, 'neurons', Math.min(12, Math.max(1, Number(event.target.value) || 1)))} /></label>
-              <label>Activation<select value={layer.activation} disabled={disabled} onChange={(event) => updateLayer(index, 'activation', event.target.value)}>{ACTIVATIONS.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
-            </div>
-            <button className="icon-button" title="Remove hidden layer" disabled={disabled} onClick={() => removeLayer(index)}>×</button>
-          </div>
-        ))}
-        <div className="layer-chip output"><span className="layer-index">O</span><div><strong>Output layer</strong><small>task-aware head</small></div><b>sigmoid / linear</b></div>
+    <div className="advanced-block">
+      <div className="field-heading">Network architecture <span>{config.hidden_layers.length}/5 hidden layers</span></div>
+      <div className="architecture-list">
+        <div className="architecture-row fixed"><span className="architecture-label">Input</span><b>{inputSize ?? '—'} features</b></div>
+        {config.hidden_layers.map((layer, index) => <div className="architecture-row" key={index}><label>Hidden {index + 1}<input type="number" min="1" max="12" value={layer.neurons} disabled={disabled} onChange={(event) => updateLayer(index, 'neurons', Math.min(12, Math.max(1, Number(event.target.value) || 1)))} /></label><label>Activation<select value={layer.activation} disabled={disabled} onChange={(event) => updateLayer(index, 'activation', event.target.value)}>{ACTIVATIONS.map((name) => <option key={name} value={name}>{name}</option>)}</select></label><button className="remove-layer" type="button" disabled={disabled} onClick={() => removeLayer(index)} aria-label={`Remove hidden layer ${index + 1}`}>×</button></div>)}
+        <div className="architecture-row fixed"><span className="architecture-label">Output</span><b>{inputSize === 1 ? 'linear / MSE' : 'sigmoid / BCE'}</b></div>
       </div>
-      <button className="secondary-button add-layer" disabled={disabled || config.hidden_layers.length >= 5} onClick={addLayer}>+ Add hidden layer</button>
-      <p className="hint">The output head is selected by the dataset: sigmoid + BCE for classification, linear + MSE for regression.</p>
-    </section>
+      <button className="text-button" type="button" disabled={disabled || config.hidden_layers.length >= 5} onClick={addLayer}>+ Add hidden layer</button>
+      <p className="field-note">Hidden layers support 1–12 neurons. The output layer follows the selected problem.</p>
+    </div>
   )
 }
 
 function NetworkView({ snapshot, onNode, onWeight, selected }) {
   const network = snapshot?.network
-  if (!network) return <div className="empty-instrument">No model snapshot yet.</div>
-  const width = 720
-  const height = 380
+  if (!network) return <div className="network-empty">Loading the model snapshot…</div>
+  const width = 900
+  const height = 430
   const layerGap = width / (network.layer_sizes.length + 1)
   const positions = network.layer_sizes.map((size, layerIndex) => Array.from({ length: size }, (_, index) => ({
     x: layerGap * (layerIndex + 1),
-    y: size === 1 ? height / 2 : 38 + (index / (size - 1)) * (height - 76),
+    y: size === 1 ? height / 2 : 42 + (index / (size - 1)) * (height - 84),
   })))
-  const edgeColor = (value) => value >= 0 ? '#54e5ff' : '#ff6e75'
-  const edgeOpacity = (value) => Math.min(0.92, 0.16 + Math.abs(value) * 0.48)
   const edges = network.weights.flatMap((matrix, layerIndex) => matrix.flatMap((row, dest) => row.map((weight, source) => {
     const start = positions[layerIndex][source]
     const end = positions[layerIndex + 1][dest]
     const isSelected = selected?.type === 'weight' && selected.layer === layerIndex && selected.source === source && selected.dest === dest
-    return <line key={`${layerIndex}-${dest}-${source}`} x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke={isSelected ? '#f6c85f' : edgeColor(weight)} strokeOpacity={isSelected ? 1 : edgeOpacity(weight)} strokeWidth={isSelected ? 3.3 : Math.max(0.7, Math.min(3, Math.abs(weight) * 1.1))} className="network-edge" onClick={() => onWeight(layerIndex, source, dest)} />
+    const isNegative = weight < 0
+    return <line key={`${layerIndex}-${dest}-${source}`} x1={start.x} y1={start.y} x2={end.x} y2={end.y} className={`network-edge ${isNegative ? 'negative' : 'positive'} ${isSelected ? 'selected' : ''}`} strokeOpacity={isSelected ? 1 : Math.min(0.82, 0.18 + Math.abs(weight) * 0.5)} strokeWidth={isSelected ? 4 : Math.max(1, Math.min(3.5, Math.abs(weight) * 1.25))} strokeDasharray={isNegative ? '7 5' : undefined} onClick={() => onWeight(layerIndex, source, dest)} />
   })))
   return (
-    <div className="network-instrument">
-      <svg viewBox={`0 0 ${width} ${height}`} className="network-svg" role="img" aria-label="Interactive neural network visualization">
-        <defs>
-          <filter id="nodeGlow"><feGaussianBlur stdDeviation="3" result="coloredBlur" /><feMerge><feMergeNode in="coloredBlur" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-        </defs>
+    <div className="network-view">
+      <svg viewBox={`0 0 ${width} ${height}`} className="network-svg" role="img" aria-label="Interactive neural network diagram">
         {edges}
         {positions.map((layer, layerIndex) => layer.map((position, index) => {
           const value = network.activations[layerIndex]?.[index] ?? 0
           const isSelected = selected?.type === 'node' && selected.layer === layerIndex && selected.index === index
-          const normalized = Math.max(0, Math.min(1, Math.abs(value)))
-          return (
-            <g key={`${layerIndex}-${index}`} className="node-group" onClick={() => onNode(layerIndex, index)}>
-              <circle cx={position.x} cy={position.y} r={isSelected ? 17 : 14} fill={value >= 0 ? `rgba(84,229,255,${0.18 + normalized * 0.6})` : `rgba(255,110,117,${0.18 + normalized * 0.6})`} stroke={isSelected ? '#f6c85f' : value >= 0 ? '#54e5ff' : '#ff6e75'} strokeWidth={isSelected ? 3 : 1.5} filter={isSelected ? 'url(#nodeGlow)' : undefined} />
-              <text x={position.x} y={position.y + 4} textAnchor="middle" className="node-value">{pretty(value, 2)}</text>
-              {index === 0 && <text x={position.x} y={height - 10} textAnchor="middle" className="layer-label">{layerIndex === 0 ? 'INPUT' : layerIndex === positions.length - 1 ? 'OUTPUT' : `HIDDEN ${layerIndex}`}</text>}
-            </g>
-          )
+          const intensity = Math.max(0.08, Math.min(0.92, Math.abs(value)))
+          return <g key={`${layerIndex}-${index}`} className="node-group" onClick={() => onNode(layerIndex, index)}><circle cx={position.x} cy={position.y} r={isSelected ? 22 : 18} className={`network-node ${isSelected ? 'selected' : ''}`} style={{ '--node-intensity': intensity }} /><text x={position.x} y={position.y + 4} textAnchor="middle" className="node-value">{pretty(value, 2)}</text>{index === 0 && <text x={position.x} y={height - 12} textAnchor="middle" className="layer-label">{layerIndex === 0 ? 'INPUT' : layerIndex === positions.length - 1 ? 'OUTPUT' : `HIDDEN ${layerIndex}`}</text>}</g>
         }))}
       </svg>
-      <div className="network-legend"><span><i className="legend-positive" />positive weight</span><span><i className="legend-negative" />negative weight</span><span><i className="legend-activation" />node = activation</span><span className="legend-note">click any node or connection</span></div>
+      <div className="diagram-caption"><span><i className="legend-solid" />positive weight</span><span><i className="legend-dashed" />negative weight</span><span>Line thickness = magnitude</span><span className="caption-action">Select a node or connection to explore it</span></div>
     </div>
   )
 }
 
 function Inspector({ snapshot, selected, onClear }) {
   const network = snapshot?.network
-  if (!network || !selected) return <div className="inspector-empty"><div className="target-crosshair">+</div><strong>Select a network element</strong><span>Click a neuron or connection to inspect values from the latest backend snapshot.</span></div>
+  if (!network || !selected) return null
   if (selected.type === 'node') {
     const activation = network.activations[selected.layer]?.[selected.index]
     const isInput = selected.layer === 0
     const bias = isInput ? null : network.biases[selected.layer - 1]?.[selected.index]
     const incoming = isInput ? [] : network.weights[selected.layer - 1]?.[selected.index] || []
-    return <div className="inspector-content"><div className="inspector-top"><div><span className="eyebrow">Neuron inspector</span><h3>{selected.layer === 0 ? 'Input' : selected.layer === network.layer_sizes.length - 1 ? 'Output' : `Hidden ${selected.layer}`} / N{String(selected.index + 1).padStart(2, '0')}</h3></div><button className="close-button" onClick={onClear}>×</button></div><div className="readout hero-readout"><small>ACTIVATION</small><strong>{pretty(activation, 6)}</strong><span>{isInput ? 'raw sample feature' : 'forward-pass value'}</span></div><div className="readout-grid"><div className="readout"><small>LAYER INDEX</small><strong>{selected.layer}</strong></div><div className="readout"><small>BIAS</small><strong>{bias === null ? '—' : pretty(bias, 6)}</strong></div><div className="readout"><small>FUNCTION</small><strong>{network.activation_functions[selected.layer]}</strong></div></div>{!isInput && <div className="incoming-list"><div className="list-title">Incoming weights <span>{incoming.length}</span></div>{incoming.map((weight, index) => <div className="weight-row" key={index}><span>from N{String(index + 1).padStart(2, '0')}</span><b className={weight >= 0 ? 'positive-text' : 'negative-text'}>{pretty(weight, 5)}</b></div>)}</div>}</div>
+    return <aside className="inspector-drawer" aria-label="Neuron inspector"><InspectorHeader title={`${selected.layer === 0 ? 'Input' : selected.layer === network.layer_sizes.length - 1 ? 'Output' : `Hidden ${selected.layer}`} neuron ${selected.index + 1}`} onClear={onClear} /><div className="inspector-lead"><span>Activation</span><strong>{pretty(activation, 6)}</strong><small>{isInput ? 'The selected sample feature.' : 'The value produced during the forward pass.'}</small></div><div className="inspector-grid"><Readout label="Layer" value={selected.layer} /><Readout label="Bias" value={bias === null ? '—' : pretty(bias, 6)} /><Readout label="Function" value={network.activation_functions[selected.layer]} /></div>{!isInput && <div className="incoming-weights"><h4>Incoming weights</h4>{incoming.map((weight, index) => <div className="weight-line" key={index}><span>From neuron {index + 1}</span><b>{pretty(weight, 5)}</b></div>)}</div>}<p className="inspector-note">These values come directly from the latest backend snapshot.</p></aside>
   }
   const update = network.updates[selected.layer]
   const before = update?.before?.[selected.dest]?.[selected.source]
   const after = update?.after?.[selected.dest]?.[selected.source]
   const gradient = update?.gradient?.[selected.dest]?.[selected.source]
-  const sourceLayer = selected.layer === 0 ? 'Input' : selected.layer === network.layer_sizes.length - 2 ? 'Hidden' : `Hidden ${selected.layer}`
+  const sourceLayer = selected.layer === 0 ? 'Input' : `Hidden ${selected.layer}`
   const destLayer = selected.layer + 1 === network.layer_sizes.length - 1 ? 'Output' : `Hidden ${selected.layer + 1}`
-  return <div className="inspector-content"><div className="inspector-top"><div><span className="eyebrow">Weight inspector</span><h3>{sourceLayer} N{String(selected.source + 1).padStart(2, '0')} → {destLayer} N{String(selected.dest + 1).padStart(2, '0')}</h3></div><button className="close-button" onClick={onClear}>×</button></div><div className="update-state"><span>last optimizer update</span><em>before → after</em></div><div className="readout hero-readout"><small>WEIGHT AFTER UPDATE</small><strong className={after >= 0 ? 'positive-text' : 'negative-text'}>{pretty(after, 7)}</strong><span>current connection value</span></div><div className="readout-grid two"><div className="readout"><small>BEFORE</small><strong>{pretty(before, 7)}</strong></div><div className="readout"><small>GRADIENT</small><strong>{pretty(gradient, 7)}</strong></div><div className="readout"><small>LEARNING RATE</small><strong>{pretty(snapshot.config.learning_rate, 5)}</strong></div></div><p className="provenance">These values are emitted by the NumPy engine. Before and after refer to the most recent mini-batch optimizer step.</p></div>
+  return <aside className="inspector-drawer" aria-label="Connection inspector"><InspectorHeader title={`${sourceLayer} ${selected.source + 1} → ${destLayer} ${selected.dest + 1}`} onClear={onClear} /><div className="inspector-lead"><span>Current weight</span><strong>{pretty(after, 7)}</strong><small>How strongly the source neuron influences the destination.</small></div><div className="inspector-grid two"><Readout label="Before update" value={pretty(before, 7)} /><Readout label="Gradient" value={pretty(gradient, 7)} /><Readout label="After update" value={pretty(after, 7)} /><Readout label="Learning rate" value={pretty(snapshot.config.learning_rate, 5)} /></div><p className="inspector-note">Before and after refer to the most recent optimizer step. Values are emitted by the NumPy engine.</p></aside>
+}
+
+function InspectorHeader({ title, onClear }) {
+  return <div className="inspector-header"><div><span className="eyebrow">Selected element</span><h3>{title}</h3></div><button className="close-button" type="button" onClick={onClear} aria-label="Close inspector">×</button></div>
+}
+
+function Readout({ label, value }) {
+  return <div className="readout"><span>{label}</span><b>{value}</b></div>
 }
 
 function LossPanel({ history }) {
-  return <section className="loss-panel"><div className="loss-heading"><div><span className="eyebrow">Training trace</span><h2>Loss over epochs</h2></div><span className="trace-key"><i />backend snapshot</span></div><div className="chart-wrap">{history?.length ? <ResponsiveContainer width="100%" height="100%"><LineChart data={history} margin={{ top: 12, right: 16, left: 0, bottom: 0 }}><CartesianGrid stroke="#263442" strokeDasharray="2 5" vertical={false} /><XAxis dataKey="epoch" tick={{ fill: '#6e8294', fontSize: 10 }} tickLine={false} axisLine={false} /><YAxis tick={{ fill: '#6e8294', fontSize: 10 }} tickLine={false} axisLine={false} width={38} domain={['auto', 'auto']} /><Tooltip contentStyle={{ background: '#111c26', border: '1px solid #2b4150', borderRadius: 4, color: '#eef7fb', fontFamily: 'IBM Plex Mono' }} labelStyle={{ color: '#54e5ff' }} formatter={(value) => [Number(value).toFixed(6), 'loss']} /><Line type="monotone" dataKey="loss" stroke="#54e5ff" strokeWidth={2} dot={false} isAnimationActive={false} /></LineChart></ResponsiveContainer> : <div className="chart-empty"><span>—</span><p>Run training to stream the first loss trace.</p></div>}</div></section>
+  return <section className="loss-section"><div className="section-title-row"><div><span className="eyebrow">Training history</span><h2>Loss over time</h2></div><span className="section-meta">Actual backend history</span></div><div className="chart-wrap">{history?.length ? <ResponsiveContainer width="100%" height="100%"><LineChart data={history} margin={{ top: 14, right: 16, left: 0, bottom: 0 }}><CartesianGrid stroke="currentColor" opacity={0.14} strokeDasharray="2 5" vertical={false} /><XAxis dataKey="epoch" tick={{ fill: 'currentColor', fontSize: 10 }} tickLine={false} axisLine={false} /><YAxis tick={{ fill: 'currentColor', fontSize: 10 }} tickLine={false} axisLine={false} width={42} domain={['auto', 'auto']} /><Tooltip contentStyle={{ background: 'var(--panel)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 6, fontFamily: 'IBM Plex Mono' }} labelStyle={{ color: 'var(--text)' }} formatter={(value) => [Number(value).toFixed(6), 'loss']} /><Line type="monotone" dataKey="loss" stroke="currentColor" strokeWidth={2} dot={false} isAnimationActive={false} /></LineChart></ResponsiveContainer> : <div className="chart-empty"><span>—</span><p>Train the network to see its loss curve.</p></div>}</div></section>
+}
+
+function TrainingBar({ snapshot, training, onTrain, onReset }) {
+  const status = training ? 'Training' : snapshot?.status?.epoch >= snapshot?.status?.total_epochs && snapshot?.status?.epoch > 0 ? 'Completed' : 'Ready'
+  const progress = Math.round((snapshot?.status?.progress || 0) * 100)
+  return <section className="training-bar"><div className="training-main"><div className={`status-dot ${training ? 'running' : ''}`} /><div><span className="eyebrow">Training status</span><strong>{status}</strong><small>{training ? 'The model is updating in the background.' : 'Start with the default XOR experiment.'}</small></div></div><div className="training-stats"><div><span>Epoch</span><b>{snapshot?.status?.epoch ?? 0}<small>/{snapshot?.status?.total_epochs ?? 0}</small></b></div><div><span>Loss</span><b>{pretty(snapshot?.status?.loss, 6)}</b></div><div className="progress-stat"><span>Progress</span><div className="progress-line"><i style={{ width: `${progress}%` }} /></div><b>{progress}%</b></div></div><div className="training-actions"><button className="primary-button" type="button" disabled={training} onClick={onTrain}>{training ? 'Training…' : status === 'Completed' ? 'Train again' : 'Train network'}</button><button className="secondary-button" type="button" disabled={training} onClick={onReset}>Reset</button></div></section>
 }
 
 function App() {
@@ -195,6 +190,8 @@ function App() {
   const [notice, setNotice] = useState('')
   const [syncing, setSyncing] = useState(false)
   const [diagnostic, setDiagnostic] = useState(null)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [theme, setTheme] = useState('dark')
   const info = useMemo(() => datasets.find((dataset) => dataset.name === config.dataset) || snapshot?.dataset, [datasets, config.dataset, snapshot])
   const training = Boolean(snapshot?.status?.training)
 
@@ -219,7 +216,7 @@ function App() {
         const data = await request('/session', { method: 'POST', body: JSON.stringify(config) })
         setSnapshot(data)
         setSelected(null)
-        setNotice('Model reinitialized from the current configuration.')
+        setNotice('Model updated from the current configuration.')
         setError('')
       } catch (err) {
         setError(err.message)
@@ -259,26 +256,18 @@ function App() {
     try { setDiagnostic(await request('/diagnostics/gradient-check')); setError('') } catch (err) { setError(err.message) }
   }
 
-  const currentLoss = snapshot?.status?.loss
-  return (
-    <div className="app-shell">
-      <header className="topbar"><Mark /><div className="topbar-meta"><span className="experiment-id">EXP / {String(config.seed).padStart(4, '0')}</span><StatusPill training={training} /><span className="sync-state">{syncing ? 'syncing model' : 'snapshot-linked'}</span></div></header>
-      <main className="workspace">
-        <aside className="left-rail">
-          <div className="rail-title"><span>Experiment setup</span><small>configure the real model</small></div>
-          <section className="control-section"><div className="section-heading"><span>01 / Dataset</span><em>{info?.task || '—'}</em></div><label className="select-label">Training dataset<select value={config.dataset} disabled={training} onChange={(event) => updateConfig('dataset', event.target.value)}>{datasets.map((dataset) => <option key={dataset.name} value={dataset.name}>{dataset.label}</option>)}</select></label>{info && <><p className="dataset-description">{info.task === 'classification' ? 'Binary target · sigmoid head · BCE loss' : 'Continuous target · linear head · MSE loss'}</p><DatasetPreview info={info} selectedIndex={snapshot?.dataset?.selected_index ?? 0} onSample={chooseSample} /></>}</section>
-          <ArchitectureEditor config={config} inputSize={info?.features} disabled={training} updateLayer={updateLayer} addLayer={addLayer} removeLayer={removeLayer} />
-          <section className="control-section"><div className="section-heading"><span>03 / Optimizer</span><em>SGD + mini-batch</em></div><div className="input-grid"><label>Learning rate<input type="number" min="0.001" max="10" step="0.05" value={config.learning_rate} disabled={training} onChange={(event) => updateConfig('learning_rate', Number(event.target.value))} /></label><label>Epochs<input type="number" min="1" max="10000" step="100" value={config.epochs} disabled={training} onChange={(event) => updateConfig('epochs', Number(event.target.value))} /></label><label>Batch size<input type="number" min="1" max="256" step="1" value={config.batch_size} disabled={training} onChange={(event) => updateConfig('batch_size', Number(event.target.value))} /></label><label>Random seed<input type="number" min="0" max="2147483647" step="1" value={config.seed} disabled={training} onChange={(event) => updateConfig('seed', Number(event.target.value))} /></label></div></section>
-          <div className="rail-actions"><button className="primary-button" disabled={training || syncing || !snapshot} onClick={startTraining}><span className="button-glyph">▶</span>{training ? 'Training in progress' : 'Run training'}</button><button className="secondary-button" disabled={training || syncing} onClick={resetModel}>Reset model</button></div>
-          <button className="diagnostic-button" onClick={runDiagnostic}>Run gradient check <span>→</span></button>
-          {diagnostic && <div className={`diagnostic-result ${diagnostic.passed ? 'pass' : 'fail'}`}><span>{diagnostic.passed ? 'PASS' : 'CHECK'}</span><b>{Number(diagnostic.relative_error).toExponential(2)}</b><small>relative error</small></div>}
-        </aside>
-        <section className="center-stage"><div className="stage-heading"><div><span className="eyebrow">Live model topology</span><h1>Watch the update happen<span className="period">.</span></h1><p>Every connection below is a real parameter from the NumPy engine.</p></div><div className="stage-readouts"><div><small>EPOCH</small><strong>{snapshot?.status?.epoch ?? 0}<span>/{snapshot?.status?.total_epochs ?? config.epochs}</span></strong></div><div><small>LOSS</small><strong>{pretty(currentLoss, 6)}</strong></div></div></div><div className="instrument-frame"><div className="frame-label">NETWORK / {snapshot?.network?.layer_sizes?.join(' — ') || 'loading'}</div><NetworkView snapshot={snapshot} selected={selected} onNode={(layer, index) => setSelected({ type: 'node', layer, index })} onWeight={(layer, source, dest) => setSelected({ type: 'weight', layer, source, dest })} /><div className="frame-footer"><span>selected sample <b>#{String((snapshot?.dataset?.selected_index ?? 0) + 1).padStart(2, '0')}</b></span><span>prediction <b>{snapshot?.dataset?.selected_prediction?.map((value) => pretty(value, 5)).join(', ') || '—'}</b></span><span>target <b>{snapshot?.dataset?.selected_target?.map((value) => pretty(value, 5)).join(', ') || '—'}</b></span></div></div><div className="stage-note"><span className="note-mark">i</span><p>Connections use cyan for positive weights and coral for negative weights. Thickness reflects magnitude; neuron fill reflects activation strength.</p></div></section>
-        <aside className="right-rail"><div className="rail-title"><span>Inspect / telemetry</span><small>provenance: backend snapshot</small></div><div className="inspector-card"><Inspector snapshot={snapshot} selected={selected} onClear={() => setSelected(null)} /></div><div className="telemetry-card"><div className="telemetry-heading"><span>Run telemetry</span><span className="live-dot" /></div><div className="telemetry-row"><span>dataset</span><b>{info?.name || '—'}</b></div><div className="telemetry-row"><span>loss function</span><b>{snapshot?.network?.loss_name || '—'}</b></div><div className="telemetry-row"><span>parameters</span><b>{snapshot?.network?.weights ? snapshot.network.weights.reduce((sum, matrix) => sum + matrix.flat().length, 0) : '—'}</b></div><div className="telemetry-row"><span>latest update</span><b>{snapshot?.status?.epoch ? `epoch ${snapshot.status.epoch}` : 'not started'}</b></div><div className="progress-track"><span style={{ width: `${Math.min(100, (snapshot?.status?.progress || 0) * 100)}%` }} /></div><div className="progress-caption"><span>progress</span><b>{Math.round((snapshot?.status?.progress || 0) * 100)}%</b></div></div>{error && <div className="error-card"><strong>Backend message</strong><span>{error}</span></div>}{notice && !error && <div className="notice-card"><span>{notice}</span></div>}</aside>
-      </main>
-      <footer className="bottom-trace"><LossPanel history={snapshot?.history || []} /></footer>
-    </div>
-  )
+  return <div className={`app-shell theme-${theme}`} id="top">
+    <header className="top-nav"><Logo /><nav aria-label="Main navigation"><a className="active" href="#playground">Playground</a><ThemeToggle theme={theme} onToggle={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')} /></nav></header>
+    <main id="playground" className="page-shell">
+      <section className="intro"><span className="eyebrow">Interactive neural network playground</span><h1>Understand how neural networks learn.</h1><p>Build a neural network, train it on real data, and watch how its connections and predictions change.</p></section>
+      <section className="problem-section"><div className="section-title-row"><div><span className="eyebrow">01 / Choose a problem</span><h2>Start with a question.</h2></div><span className="section-meta">{info?.task === 'regression' ? 'Prediction' : 'Classification'} · {info?.samples || '—'} examples</span></div><div className="dataset-grid">{datasets.map((dataset) => <DatasetCard key={dataset.name} info={dataset} active={dataset.name === config.dataset} disabled={training} onSelect={(name) => updateConfig('dataset', name)} onSample={chooseSample} selectedIndex={snapshot?.dataset?.selected_index ?? 0} />)}</div></section>
+      <section className="workspace-section"><div className="section-title-row workspace-heading"><div><span className="eyebrow">02 / Explore the model</span><h2>Your neural network</h2></div><span className="section-meta">{syncing ? 'Updating model…' : 'Click any part of the diagram to inspect it'}</span></div><div className="network-panel"><NetworkView snapshot={snapshot} selected={selected} onNode={(layer, index) => setSelected({ type: 'node', layer, index })} onWeight={(layer, source, dest) => setSelected({ type: 'weight', layer, source, dest })} /></div><Inspector snapshot={snapshot} selected={selected} onClear={() => setSelected(null)} /><TrainingBar snapshot={snapshot} training={training} onTrain={startTraining} onReset={resetModel} /></section>
+      <LossPanel history={snapshot?.history || []} />
+      <section className="advanced-section"><button className="advanced-toggle" type="button" aria-expanded={advancedOpen} onClick={() => setAdvancedOpen((open) => !open)}><span><span className="eyebrow">03 / Optional</span><strong>Advanced configuration</strong><small>Change the architecture, training settings, or run a gradient check.</small></span><b>{advancedOpen ? '−' : '+'}</b></button>{advancedOpen && <div className="advanced-content"><ArchitectureEditor config={config} inputSize={info?.features} disabled={training} updateLayer={updateLayer} addLayer={addLayer} removeLayer={removeLayer} /><div className="advanced-settings"><div className="field-heading">Training settings <span>Applied to the next run</span></div><div className="settings-grid"><label>Learning rate<input type="number" min="0.001" max="10" step="0.05" value={config.learning_rate} disabled={training} onChange={(event) => updateConfig('learning_rate', Number(event.target.value))} /></label><label>Epochs<input type="number" min="1" max="10000" step="100" value={config.epochs} disabled={training} onChange={(event) => updateConfig('epochs', Number(event.target.value))} /></label><label>Batch size<input type="number" min="1" max="256" step="1" value={config.batch_size} disabled={training} onChange={(event) => updateConfig('batch_size', Number(event.target.value))} /></label><label>Random seed<input type="number" min="0" max="2147483647" step="1" value={config.seed} disabled={training} onChange={(event) => updateConfig('seed', Number(event.target.value))} /></label></div></div><div className="diagnostic-panel"><div><div className="field-heading">Gradient check <span>Numerical verification</span></div><p>Compare backpropagation gradients with finite differences on a small test network.</p></div><button className="secondary-button" type="button" onClick={runDiagnostic}>Run check</button>{diagnostic && <strong className={diagnostic.passed ? 'diagnostic-pass' : 'diagnostic-fail'}>{diagnostic.passed ? 'Passed' : 'Review'} · {Number(diagnostic.relative_error).toExponential(2)} relative error</strong>}</div></div>}</section>
+      {(error || notice) && <div className={`message ${error ? 'error' : 'notice'}`} role="status"><strong>{error ? 'Something needs attention' : 'Updated'}</strong><span>{error || notice}</span><button type="button" onClick={() => { setError(''); setNotice('') }} aria-label="Dismiss message">×</button></div>}
+    </main>
+    <footer className="site-footer"><Logo /><span>Real values. Real training. No black box.</span></footer>
+  </div>
 }
 
 export default App
