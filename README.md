@@ -1,70 +1,81 @@
 # NeuralLab
 
-NeuralLab is an interactive neural-network playground for seeing how a small model learns instead of treating the model as a black box. Configure a dataset and hidden layers, run real NumPy training, and click neurons or connections to inspect the values emitted by the backend.
+NeuralLab is an interactive neural-network playground for seeing how a small model learns instead of treating the model as a black box. Configure a dataset and hidden layers, run real NumPy training, and inspect the values emitted by each neuron and connection.
 
-## What is included
+## Streamlit-only application
 
-The MVP supports binary AND, OR, XOR, concentric-circle, and two-arm spiral datasets, plus a simple linear-regression dataset. Hidden layers are configurable up to five layers and twelve neurons per layer, with ReLU, sigmoid, tanh, or linear activations. Classification automatically uses a sigmoid output with binary cross-entropy; regression uses a linear output with mean squared error.
+The deployable application is `streamlit_app.py`. It reuses the framework-free NumPy engine in `backend/engine.py` and deterministic datasets in `backend/datasets.py`; no separate FastAPI service or JavaScript build is required to run the playground.
 
-The FastAPI service owns the model and exposes snapshots containing activations, weights, biases, latest gradients, optimizer before/after values, epoch, loss, selected sample, and training history. The React client only renders those snapshots. Training runs in a background thread, so the API continues responding while the loss trace updates.
+The Streamlit interface includes:
 
-The project intentionally does not include CSV uploads, softmax/multiclass classification, experiment persistence, authentication, cloud deployment, or GitHub repository operations.
+- AND, OR, XOR, concentric-circle, two-arm spiral, and linear-regression datasets.
+- Configurable hidden layers, neurons, activation functions, learning rate, epochs, batch size, and random seed.
+- Real forward propagation, backpropagation, SGD updates, snapshots, selected-sample values, and training history.
+- Monochrome SVG network visualization with positive/negative weight styling.
+- Neuron and connection inspectors with optimizer before/gradient/after values.
+- Numerical gradient checking using the existing engine implementation.
+
+The original React/FastAPI implementation remains in the repository for reference and regression tests, but Streamlit is the only runtime needed for deployment.
 
 ## Requirements
 
-- Python 3.11+ with `pip`
-- Node.js 18+ with `npm`
+- Python 3.11+
+- `pip`
+
+Install the dependencies:
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+For the optional legacy FastAPI API and its regression tests, install the additional development dependencies:
+
+```bash
+python3 -m pip install -r requirements-dev.txt
+```
 
 ## Run locally
 
 From the project root:
 
 ```bash
-python3 -m pip install -r requirements.txt
-npm --prefix frontend install
+streamlit run streamlit_app.py
 ```
 
-Start the backend in one terminal:
+Then open the local URL shown by Streamlit, normally `http://localhost:8501`.
+
+## Deploy on Streamlit Community Cloud
+
+1. Push this repository to GitHub.
+2. Open [share.streamlit.io](https://share.streamlit.io/) and sign in with GitHub.
+3. Choose **Deploy an app**.
+4. Select repository `yugandharaphale7/neurallab` and branch `main`.
+5. Set **Main file path** to `streamlit_app.py`.
+6. Click **Deploy**.
+
+Streamlit Cloud automatically installs `requirements.txt`. No environment variables or database are required.
+
+## Validate
+
+Run the existing engine/API tests from the repository root:
+
+```bash
+python3 -m pip install -r requirements-dev.txt
+python3 -m pytest -q
+```
+
+Compile-check the Streamlit app:
+
+```bash
+python3 -m py_compile streamlit_app.py
+```
+
+The old API can still be run for regression checks with:
 
 ```bash
 uvicorn backend.app:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Start the frontend in another terminal:
-
-```bash
-npm --prefix frontend run dev
-```
-
-Open the Vite URL shown in the terminal. The Vite server proxies `/api` calls to FastAPI on port 8000. In the managed project preview, the two processes are declared through the project runtime configuration.
-
-## Validate
-
-Run the engine tests from the repository root:
-
-```bash
-python3 -m pytest -q
-```
-
-The suite covers numerical gradient checking, XOR convergence, controlled loss reduction, and linear regression. The running app also exposes `GET /api/diagnostics/gradient-check`, which returns the relative finite-difference error and a pass flag.
-
-The frontend can be bundled with:
-
-```bash
-npm --prefix frontend run build
-```
-
-## API outline
-
-- `GET /api/health` — service health check.
-- `GET /api/datasets` — dataset metadata and preview rows.
-- `GET /api/session` — current model snapshot and trace.
-- `POST /api/session` — create a real model from dataset/architecture/hyperparameters.
-- `POST /api/session/train` — start background training.
-- `POST /api/session/reset` — reinitialize from the current seed/configuration.
-- `POST /api/session/sample` — choose the sample whose activation values are shown.
-- `GET /api/diagnostics/gradient-check` — run the numerical diagnostic.
-
 ## Architecture
 
-`backend/engine.py` is framework-free NumPy and contains the math. `backend/datasets.py` generates deterministic datasets. `backend/app.py` adds validation, a lock-protected session, background training, and JSON snapshots. `frontend/src/App.jsx` renders the three-rail instrument panel, SVG topology, Recharts loss trace, dataset preview, and provenance-aware inspectors. `frontend/src/styles.css` contains the dark scientific-instrument visual system.
+`streamlit_app.py` owns the Streamlit presentation and per-session UI state. `backend/engine.py` contains the neural-network math. `backend/datasets.py` generates deterministic datasets. `backend/app.py` remains the original FastAPI compatibility surface and is not required by the Streamlit deployment.
