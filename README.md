@@ -9,9 +9,11 @@ The deployable application is `streamlit_app.py`. It reuses the framework-free N
 The Streamlit interface includes:
 
 - AND, OR, XOR, concentric-circle, two-arm spiral, and linear-regression datasets.
-- Configurable hidden layers, neurons, activation functions, learning rate, epochs, batch size, and random seed.
+- Per-dataset recommended architectures that converge out of the box, with every layer and hyperparameter still editable.
 - Real forward propagation, backpropagation, SGD updates, snapshots, selected-sample values, and training history.
-- Monochrome SVG network visualization with positive/negative weight styling.
+- Monochrome SVG network visualization: light positive weights, gray dashed negative weights, activation-tinted nodes, and selectable neurons/connections.
+- A live decision surface behind the dataset points (and the fitted curve for regression) so the learned boundary is visible.
+- Loss history plotted on a log scale, with epoch, loss, and accuracy/R² readouts.
 - Neuron and connection inspectors with optimizer before/gradient/after values.
 - Numerical gradient checking using the existing engine implementation.
 
